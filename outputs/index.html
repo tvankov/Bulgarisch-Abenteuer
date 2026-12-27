@@ -619,6 +619,77 @@ const ended=r.onend,failed=r.onerror;r.onend=e=>{close();if(ended)ended(e)};r.on
 // Antwortet der Browser nicht, kann man nach 6 Sekunden trotzdem weiter
 const micSayBeforeRescue=$('micSay').onclick;
 $('micSay').onclick=()=>{micSayBeforeRescue();const word=currentSay,at=round;later(()=>{if(active==='say'&&currentSay===word&&round===at&&round<sayDeck.length)$('saySkip').hidden=false},6000)};
+
+// Firefox erkennt Sprache auf dem Gerät und meldet bei einzelnen kurzen Wörtern oft gar nichts, auch kein Ende.
+// Deshalb: einmal aufnehmen und dem Modell das Wort zweimal hinter „Кажи“ vorspielen, dann selbst beenden.
+const leadClip='ff8c43aa6903';
+const deviceSpeech={ready:false,lead:null};
+function checkDeviceSpeech(){const SR=window.SpeechRecognition;if(!/Firefox\//.test(navigator.userAgent)||!SR||!SR.available||!navigator.mediaDevices)return;
+SR.available({langs:['bg-BG'],processLocally:true}).then(state=>{deviceSpeech.ready=state==='available'},()=>{})}
+checkDeviceSpeech();
+function trimSound(samples,rate,limit){let a=0,z=samples.length-1;while(a<z&&Math.abs(samples[a])<limit)a++;while(z>a&&Math.abs(samples[z])<limit)z--;const pad=Math.round(rate*.04);return samples.slice(Math.max(0,a-pad),Math.min(samples.length,z+pad))}
+async function leadSound(context){if(!deviceSpeech.lead)try{const file=await fetch('audio/'+leadClip+'.mp3');if(!file.ok)return null;const sound=await context.decodeAudioData(await file.arrayBuffer());deviceSpeech.lead={rate:context.sampleRate,samples:trimSound(sound.getChannelData(0),context.sampleRate,.01)}}catch{return null}
+return deviceSpeech.lead.rate===context.sampleRate?deviceSpeech.lead.samples:null}
+// alle Wortgruppen in der Länge der gesuchten Antwort, ohne den vorangestellten Satzanfang
+function heardPieces(text,accepted){const words=String(text).split(/[\s.,!?;:„“"/-]+/).filter(Boolean);const wanted=accepted.map(norm);
+const kept=words.filter(w=>wanted.includes(norm(w))||!['кажи','и'].includes(norm(w)));const pieces=[];
+for(const size of new Set(accepted.map(a=>spokenTokens(a).length)))for(let i=0;i+size<=kept.length;i++)pieces.push(kept.slice(i,i+size).join(' '));return pieces}
+// Zerlegt das Modell ein langes Wort („Я бока“) oder verfehlt es zwei Buchstaben, zählt es trotzdem
+function lettersApart(a,b){let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next}return row[b.length]}
+// gemessen: „моля“ kommt beim Modell oft als „мога“ an
+const usualMishearing={'моля':'мога'};
+function nearlyHeard(text,accepted){const words=heardPieces(text,['x']).map(norm);if(accepted.some(a=>usualMishearing[norm(a)]&&words.includes(usualMishearing[norm(a)])))return true;return accepted.some(answer=>{const target=norm(answer);if(target.length<6)return false;
+return words.some((w,i)=>[w,w+(words[i+1]||'')].some(x=>x.length>=5&&!knownWords.has(x)&&lettersApart(x,target)<=2))})}
+function listenOnDevice(onResult){const bg=language==='bg',mode=active,session=screenSession,wordMode=mode==='say'||mode==='missing';
+const accepted=mode==='say'?currentSay.alts:mode==='missing'?missingGame.target.alts:null;
+const box=()=>active===mode&&session===screenSession?$(feedbackIds[mode]):null,show=text=>{const b=box();if(b)b.textContent=text};
+let stream=null,context=null,engine=null,over=false,text='',retries=0;const timers=new Set(),endings=[];
+const after=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(!over)fn()},ms);timers.add(id);return id};
+const handle={stop(){if(!over){if(finishTalking)finishTalking();else finish(null)}},abort(){finish(null)},addEventListener(name,fn){if(name==='end')endings.push(fn)},onaudiostart:null};
+let finishTalking=null;
+function finish(action){if(over)return;over=true;timers.forEach(clearTimeout);if(stream)stream.getTracks().forEach(x=>x.stop());
+if(engine){engine.onresult=engine.onerror=engine.onend=engine.onstart=null;try{engine.abort()}catch{}}if(context&&context.state!=='closed')context.close();
+['micSay','micTalk','sentenceMic','missingMic'].forEach(id=>$(id).classList.remove('listening'));if(recognition===handle)recognition=null;endings.forEach(fn=>fn());
+if(action&&active===mode&&session===screenSession)action()}
+const nothing=()=>finish(()=>{show(bg?'🔁 Не те разбрах. Натисни пак.':'🔁 Nicht verstanden. Tippe noch einmal.');if(mode==='say'){sayMisses++;renderSayHelp();if(sayMisses>=2)$('saySkip').hidden=false}});
+function decide(last){if(over)return;if(wordMode){const pieces=heardPieces(text,accepted),hit=pieces.find(p=>matches([p],accepted));
+if(hit)return finish(()=>onResult([hit]));if(nearlyHeard(text,accepted))return finish(()=>onResult([accepted[0]]));if(!last)return;return pieces.length?finish(()=>onResult([pieces.reduce((a,b)=>b.length>a.length?b:a)])):nothing()}
+if(last){const spoken=text.trim();spoken?finish(()=>onResult([spoken])):nothing()}}
+(async()=>{
+try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return finish(()=>{const msg=t(e&&e.name==='NotAllowedError'?'micDenied':'micError');toast(msg);show('🔁 '+msg)})}
+if(over){stream.getTracks().forEach(x=>x.stop());return}
+context=new AudioContext();await context.resume();if(over)return;
+const rate=context.sampleRate,output=context.createMediaStreamDestination(),keepAlive=context.createConstantSource();keepAlive.offset.value=0;keepAlive.connect(output);keepAlive.start();
+// Modell schon während des Sprechens laden
+let engineReady=false,fedUntil=0;
+const startEngine=()=>{const r=engine=new SpeechRecognition();r.lang='bg-BG';r.continuous=true;r.interimResults=true;
+r.onstart=()=>{engineReady=true};r.onresult=e=>{text=Array.from(e.results).map(x=>x[0].transcript).join(' ');decide(false)};
+r.onerror=e=>{r.onend=null;if(e.error==='service-not-allowed'&&retries++<6)after(()=>{startEngine();if(sound)feed()},500);else finish(()=>{const msg=e.error==='service-not-allowed'?(bg?'Разпознаването е заето. Затвори другите раздели.':'Die Erkennung ist belegt. Schließe andere Tabs mit der App.'):t('micError');toast(msg);show('🔁 '+msg)})};
+r.onend=()=>decide(true);r.start(output.stream.getAudioTracks()[0].clone())};
+let sound=null;
+async function feed(){const lead=wordMode?await leadSound(context):null;if(over)return;const gap=s=>new Float32Array(Math.round(rate*s));
+const parts=wordMode?lead?[lead,gap(.04),sound,gap(.1),lead,gap(.04),sound]:[sound,gap(.2),sound,gap(.25),sound]:[sound];
+const buffer=context.createBuffer(1,parts.reduce((n,p)=>n+p.length,0),rate);let at=0;for(const p of parts){buffer.copyToChannel(p,0,at);at+=p.length}
+const player=context.createBufferSource();player.buffer=buffer;player.connect(output);player.start();fedUntil=performance.now()+buffer.duration*1000;
+const current=engine,giveUpAt=performance.now()+12000;const wait=()=>{if(engine!==current)return;const now=performance.now();if(!engineReady){if(now>giveUpAt)return nothing();fedUntil=Math.max(fedUntil,now);return after(wait,100)}if(now<fedUntil+1500)return after(wait,100);
+try{current.stop()}catch{}after(()=>decide(true),4000)};wait()}
+startEngine();
+// Aufnehmen bis nach dem Sprechen Ruhe ist
+const input=context.createMediaStreamSource(stream),recorder=context.createScriptProcessor(1024,1,1),blocks=[],detect=createEndDetector();let talking=true;
+finishTalking=()=>{if(!talking)return;talking=false;finishTalking=null;recorder.onaudioprocess=null;input.disconnect();stream.getTracks().forEach(x=>x.stop());
+const all=new Float32Array(blocks.reduce((n,b)=>n+b.length,0));let at=0,peak=0;for(const b of blocks){all.set(b,at);at+=b.length}
+const from=Math.min(all.length,Math.round(rate*.2));for(let i=from;i<all.length;i++)peak=Math.max(peak,Math.abs(all[i]));
+if(peak<.01)return nothing();
+sound=trimSound(all.subarray(from),rate,peak*.08);const boost=Math.min(8,.7/peak);for(let i=0;i<sound.length;i++)sound[i]*=boost;
+show(bg?'⏳ Проверявам …':'⏳ Ich prüfe …');feed()};
+recorder.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);blocks.push(new Float32Array(d));if(blocks.length===1&&handle.onaudiostart)handle.onaudiostart();
+let sum=0;for(const v of d)sum+=v*v;if(detect(Math.min(100,Math.sqrt(sum/d.length)*320),performance.now())&&finishTalking)finishTalking()};
+input.connect(recorder);recorder.connect(context.destination);
+after(()=>finishTalking&&finishTalking(),wordMode?7000:12000);
+})().catch(()=>finish(()=>{toast(t('micError'));show('🔁 '+t('micError'))}));
+return handle}
+const recognitionBeforeDevice=beginRecognition;
+beginRecognition=function(onResult){if(!deviceSpeech.ready||!feedbackIds[active]){checkDeviceSpeech();return recognitionBeforeDevice(onResult)}stopClip();if(window.speechSynthesis)speechSynthesis.cancel();return listenOnDevice(onResult)};
 </script></body></html>
 
 
