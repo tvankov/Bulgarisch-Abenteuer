@@ -613,16 +613,17 @@ const feedbackIds={say:'heard',talk:'talkfeedback',sentenceBuilder:'sentenceFeed
 const recognitionBeforeSilence=beginRecognition;
 beginRecognition=function(onResult){let close=()=>{},answered=false;
 const r=recognitionBeforeSilence(results=>{answered=true;onResult(results)});if(!r)return r;
-let finished=false,stopping=false,quietTimer=0,hardTimer=0;
+let finished=false,stopping=false,failedShown=false,quietTimer=0,hardTimer=0;
+const nothingHeard=()=>{const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'🔁 Не те разбрах. Натисни пак.':'🔁 Nicht verstanden. Tippe noch einmal.';
+if(active==='say')$('saySkip').hidden=false};
 const settle=()=>{finished=true;clearTimeout(quietTimer);clearTimeout(maxTimer);clearTimeout(hardTimer);close()};
 const giveUp=()=>{if(finished||recognition!==r)return;settle();r.onresult=r.onerror=r.onend=null;try{r.abort()}catch{}recognition=null;
 ['micSay','micTalk','sentenceMic'].forEach(id=>$(id).classList.remove('listening'));
-const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'🔁 Не чух отговор. Натисни пак.':'🔁 Keine Antwort bekommen. Tippe noch einmal.';
-if(active==='say')$('saySkip').hidden=false};
+nothingHeard()};
 const softStop=()=>{if(finished||stopping||answered||recognition!==r)return;stopping=true;hardTimer=setTimeout(giveUp,4000);try{r.stop()}catch{}};
 const maxTimer=setTimeout(softStop,12000);
 close=watchForSilence(()=>{if(answered||recognition!==r)return;quietTimer=setTimeout(softStop,6000);const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'⏳ Проверявам …':'⏳ Ich prüfe …';});
-const ended=r.onend,failed=r.onerror;r.onend=e=>{settle();if(ended)ended(e)};r.onerror=e=>{settle();if(failed)failed(e)};return r};
+const ended=r.onend,failed=r.onerror;r.onend=e=>{const silent=!answered&&!failedShown&&recognition===r;settle();if(ended)ended(e);if(silent)nothingHeard()};r.onerror=e=>{failedShown=true;settle();if(failed)failed(e)};return r};
 </script></body></html>
 
 
