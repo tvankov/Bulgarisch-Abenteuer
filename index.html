@@ -594,23 +594,7 @@ return accepted.some(answer=>{const size=spokenTokens(answer).length,target=norm
 const micSayBeforeCue=$('micSay').onclick;
 $('micSay').onclick=()=>{const stopping=!!recognition;micSayBeforeCue();if(stopping||!recognition)return;const bg=language==='bg';
 $('heard').textContent=bg?'⏳ Момент …':'⏳ Einen Moment …';
-recognition.onaudiostart=()=>{$('heard').textContent=bg?'🟢 Кажи думата и изчакай.':'🟢 Sag das Wort und warte kurz.'}};
-
-
-const feedbackIds={say:'heard',talk:'talkfeedback',sentenceBuilder:'sentenceFeedback',missing:'missingFeedback'};
-const recognitionBeforeSilence=beginRecognition;
-beginRecognition=function(onResult){let close=()=>{},answered=false;
-const r=recognitionBeforeSilence(results=>{answered=true;onResult(results)});if(!r)return r;
-let finished=false,stopping=false,failedShown=false,quietTimer=0,hardTimer=0;
-const nothingHeard=()=>{const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'🔁 Не те разбрах. Натисни пак.':'🔁 Nicht verstanden. Tippe noch einmal.';
-if(active==='say')$('saySkip').hidden=false};
-const settle=()=>{finished=true;clearTimeout(quietTimer);clearTimeout(maxTimer);clearTimeout(hardTimer);close()};
-const giveUp=()=>{if(finished||recognition!==r)return;settle();r.onresult=r.onerror=r.onend=null;try{r.abort()}catch{}recognition=null;
-['micSay','micTalk','sentenceMic'].forEach(id=>$(id).classList.remove('listening'));
-nothingHeard()};
-const softStop=()=>{if(finished||stopping||answered||recognition!==r)return;stopping=true;hardTimer=setTimeout(giveUp,4000);try{r.stop()}catch{}};
-const maxTimer=setTimeout(softStop,12000);
-const ended=r.onend,failed=r.onerror;r.onend=e=>{const silent=!answered&&!failedShown&&recognition===r;settle();if(ended)ended(e);if(silent)nothingHeard()};r.onerror=e=>{failedShown=true;settle();if(failed)failed(e)};return r};
+recognition.onaudiostart=()=>{$('heard').textContent=bg?'🟢 Говори сега!':'🟢 Sprich jetzt!'}};
 </script></body></html>
 
 
