@@ -615,6 +615,10 @@ beginRecognition=function(onResult){let close=()=>{},answered=false;
 const r=recognitionBeforeSilence(results=>{answered=true;onResult(results)});if(!r)return r;
 close=watchForSilence(()=>{if(answered||recognition!==r)return;const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'⏳ Проверявам …':'⏳ Ich prüfe …';});
 const ended=r.onend,failed=r.onerror;r.onend=e=>{close();if(ended)ended(e)};r.onerror=e=>{close();if(failed)failed(e)};return r};
+
+// Antwortet der Browser nicht, kann man nach 6 Sekunden trotzdem weiter
+const micSayBeforeRescue=$('micSay').onclick;
+$('micSay').onclick=()=>{micSayBeforeRescue();const word=currentSay,at=round;later(()=>{if(active==='say'&&currentSay===word&&round===at&&round<sayDeck.length)$('saySkip').hidden=false},6000)};
 </script></body></html>
 
 
