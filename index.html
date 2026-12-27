@@ -594,20 +594,8 @@ return accepted.some(answer=>{const size=spokenTokens(answer).length,target=norm
 const micSayBeforeCue=$('micSay').onclick;
 $('micSay').onclick=()=>{const stopping=!!recognition;micSayBeforeCue();if(stopping||!recognition)return;const bg=language==='bg';
 $('heard').textContent=bg?'⏳ Момент …':'⏳ Einen Moment …';
-recognition.onaudiostart=()=>{$('heard').textContent=bg?'🟢 Говори сега!':'🟢 Sprich jetzt!'}};
+recognition.onaudiostart=()=>{$('heard').textContent=bg?'🟢 Кажи думата и изчакай.':'🟢 Sag das Wort und warte kurz.'}};
 
-// true, sobald nach hörbarem Sprechen 0,9 Sekunden Ruhe herrscht
-function createEndDetector(){let floor=null,loud=0,spoke=false,quietSince=null,done=false,began=null;
-return(level,now)=>{if(done)return false;if(began===null)began=now;if(now-began<250){floor=floor===null?level:Math.min(floor,level);return false}
-const limit=Math.max(floor*2.5,floor+8);if(level>limit){if(++loud>=3)spoke=true;quietSince=null;return false}loud=0;
-if(!spoke)return false;if(quietSince===null)quietSince=now;if(now-quietSince<900)return false;done=true;return true}}
-function watchForSilence(onEnd,onLevel){let stream=null,context=null,timer=0,closed=false;
-const close=()=>{closed=true;clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());if(context&&context.state!=='closed')context.close();stream=context=null};
-try{context=new AudioContext();navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{if(closed){s.getTracks().forEach(t=>t.stop());return}stream=s;context.resume();
-const analyser=context.createAnalyser();analyser.fftSize=1024;context.createMediaStreamSource(s).connect(analyser);const data=new Uint8Array(analyser.fftSize),detect=createEndDetector();
-timer=setInterval(()=>{analyser.getByteTimeDomainData(data);let sum=0;for(const v of data)sum+=(v-128)**2;const level=Math.min(100,Math.round(Math.sqrt(sum/data.length)*2.5));
-if(onLevel)onLevel(level,s);if(detect(level,performance.now()))onEnd()},60)}).catch(close)}catch{close()}
-return close}
 
 const feedbackIds={say:'heard',talk:'talkfeedback',sentenceBuilder:'sentenceFeedback',missing:'missingFeedback'};
 const recognitionBeforeSilence=beginRecognition;
@@ -622,7 +610,6 @@ const giveUp=()=>{if(finished||recognition!==r)return;settle();r.onresult=r.oner
 nothingHeard()};
 const softStop=()=>{if(finished||stopping||answered||recognition!==r)return;stopping=true;hardTimer=setTimeout(giveUp,4000);try{r.stop()}catch{}};
 const maxTimer=setTimeout(softStop,12000);
-close=watchForSilence(()=>{if(answered||recognition!==r)return;quietTimer=setTimeout(softStop,6000);const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'⏳ Проверявам …':'⏳ Ich prüfe …';});
 const ended=r.onend,failed=r.onerror;r.onend=e=>{const silent=!answered&&!failedShown&&recognition===r;settle();if(ended)ended(e);if(silent)nothingHeard()};r.onerror=e=>{failedShown=true;settle();if(failed)failed(e)};return r};
 </script></body></html>
 
