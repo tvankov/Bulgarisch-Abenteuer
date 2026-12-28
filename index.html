@@ -72,6 +72,9 @@
 .lesson-picker .week-days button{flex:1 1 130px;white-space:normal;border-radius:16px;text-align:left}
 .week-days button small{display:block;font-size:12px;font-weight:700;margin-top:2px}
 .lesson-picker .week-days button.started{border-color:#ffc65c}
+#placeTool{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#placeTool p{margin:0;font-weight:900;color:#626e83}
+#placeTool button{background:#fff;border:2px solid #b9d8f2;border-radius:14px;padding:10px 13px;font:inherit;font-weight:900;color:#2f5f8f;cursor:pointer}
 #hardWords{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #hardWords p{flex-basis:100%;margin:0;font-weight:900;color:#626e83}
 #hardWords button{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #ffd9a8;border-radius:14px;padding:8px 11px;font:inherit;color:#4d586e;cursor:pointer}
@@ -178,7 +181,7 @@
 <button class="practice-card dictionary-card" id="openDictionary"><span class="practice-icon"><svg viewBox="0 0 48 48"><path d="M24 13c-5-5-12-6-19-4v28c7-2 14-1 19 4 5-5 12-6 19-4V9c-7-2-14-1-19 4Z"/><path d="M24 13v28M10 16c4-1 8 0 11 2m-11 5c4-1 8 0 11 2m16-9c-4-1-8 0-11 2m11 5c-4-1-8 0-11 2"/></svg></span><span class="practice-title" data-t="dictTitle">Mein Wörterbuch</span><span class="practice-sub" id="dictionaryCardCount">0 gelernte Wörter</span></button>
 <button class="practice-card reading-card" data-mode="reading"><span class="practice-icon">🔤</span><span class="practice-title" data-t="readingTitle">Lesen lernen</span><span class="practice-sub" data-t="readingDesc">Buchstaben, Silben und erste Wörter anhören.</span></button>
 </div></section>
-</div><details class="parent-tools"><summary id="parentLabel">⚙️ Bereich für Erwachsene / За възрастни</summary><div class="homeextras"><button id="openRoadmap">🗺️ <span data-t="roadmapTitle">Lernreise</span></button><button id="saveProgress"></button><button id="loadProgress"></button><input type="file" id="progressFile" accept=".json,application/json" hidden></div><div id="hardWords"></div></details><p class="note" style="margin:0"><span data-t="note">Große Bilder und gesprochene Aufgaben – Lesen ist nicht nötig. Ein Erwachsener hilft beim Start. 🌟</span></p></section><details class="lesson-picker" id="lessonPicker"><summary class="lesson-picker-label" id="lessonPickerLabel">📅 Tag 1 · Hallo und vorstellen</summary><nav class="daynav" id="dayNav" aria-label="Tageslektionen / Уроци по дни"></nav></details>
+</div><details class="parent-tools"><summary id="parentLabel">⚙️ Bereich für Erwachsene / За възрастни</summary><div class="homeextras"><button id="openRoadmap">🗺️ <span data-t="roadmapTitle">Lernreise</span></button><button id="saveProgress"></button><button id="loadProgress"></button><input type="file" id="progressFile" accept=".json,application/json" hidden></div><div id="placeTool"></div><div id="hardWords"></div></details><p class="note" style="margin:0"><span data-t="note">Große Bilder und gesprochene Aufgaben – Lesen ist nicht nötig. Ein Erwachsener hilft beim Start. 🌟</span></p></section><details class="lesson-picker" id="lessonPicker"><summary class="lesson-picker-label" id="lessonPickerLabel">📅 Tag 1 · Hallo und vorstellen</summary><nav class="daynav" id="dayNav" aria-label="Tageslektionen / Уроци по дни"></nav></details>
 <section id="review" class="activity card"><div class="activitytop"><button class="back"><span data-t="back">← Zurück</span></button><div class="roundbar" id="reviewrounds"></div></div><div class="prompt" id="reviewPrompt"></div><button class="listen" id="reviewListen"><span data-t="repeat">🔊 Nochmal hören</span></button><div class="choices" id="reviewChoices"></div><div class="feedback" id="reviewFeedback" aria-live="polite"></div></section>
 <section id="pick" class="activity card"><div class="activitytop"><button class="back"><span data-t="back">← Zurück</span></button><div class="roundbar" id="pickrounds"></div></div><div class="prompt"><span data-t="pickPrompt">Hör gut zu! 👂</span></div><button class="listen" id="playquestion"><span data-t="repeat">🔊 Nochmal hören</span></button><div class="choices" id="choices"></div><div class="feedback" id="pickfeedback"></div></section>
 <section id="say" class="activity card"><div class="activitytop"><button class="back"><span data-t="back">← Zurück</span></button><div class="roundbar" id="sayrounds"></div></div><div class="prompt"><span data-t="sayPrompt">Was siehst du? Sag es auf Bulgarisch! 💬</span></div><div class="bigpicture" id="saypicture">🐱</div><div id="sayMeaning"></div><button class="listen" id="sayModel"></button><div id="sayHelp" aria-live="polite"></div><button class="mic" id="micSay" aria-label="Mikrofon starten">🎙️</button><div class="heard" id="heard"><span data-t="micHint">Tippe aufs Mikrofon und sprich.</span></div><button class="listen" id="saySkip" hidden></button></section>
@@ -685,7 +688,7 @@ function drawCollectRound(){let theme=miniGames[lessonDay-1],target=collectDeck[
 function nextPick(){let total=miniMode?pickDeck.length:items.length;if(round>=total){$('pickfeedback').textContent=t('great');if(!miniMode){markDayComplete();markActivityComplete('pick')}award(miniMode?1:2);toast(t('done'));later(back,1300);return}currentPick=pickDeck[round];let others=shuffle(items.filter(x=>x!==currentPick)).slice(0,2);let opts=shuffle([currentPick,...others]);dots('pickrounds',total,round);$('choices').innerHTML=opts.map(x=>`<button class="choice" aria-label="${language==='bg'?'Картинка':'Bild antippen'}"><span class="quiz-art"><span class="${compactArt(x)?'compact-art':''}">${x.emoji}</span><i></i><b></b></span></button>`).join('');$('pickfeedback').textContent='';speak(currentPick.say,.58);$('choices').onclick=e=>{let i=[...$('choices').children].indexOf(e.target.closest('.choice'));if(i<0)return;let chosen=opts[i];if(chosen===currentPick){$('choices').onclick=null;let pickedButton=$('choices').children[i],wordToRepeat=currentPick.say;pickedButton.classList.add('correct');pickedButton.insertAdjacentHTML('beforeend',`<span class="choice-word">${wordToRepeat}</span>`);learnWord(currentPick.word);$('pickfeedback').textContent=t('right');let advanced=false;const advance=()=>{if(advanced)return;advanced=true;round++;nextPick()};speak('Браво! Много добре!',.72,()=>speak(wordToRepeat,.55,advance));later(advance,8000)}else{missWord(currentPick.word);$('pickfeedback').textContent=t('wrong');speak(currentPick.say)}}}$('playquestion').onclick=()=>speak(`${lessons[lessonDay-1].question} ${currentPick.say}`);
 function nextSay(){currentSay=sayDeck[round%sayDeck.length];$('saypicture').innerHTML=currentSay.emoji;$('saypicture').classList.toggle('compact-image',compactArt(currentSay));dots('sayrounds',sayDeck.length,round);$('heard').textContent=t('micHint')}
 function norm(s){return(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.,!?\s]/g,'').replace(/ъ/g,'a').replace(/ь/g,'').trim()}
-function beginRecognition(onResult){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast(t('noSpeech'));return null}try{let r=new SR();r.lang='bg-BG';r.continuous=false;r.interimResults=false;r.maxAlternatives=8;r.onresult=e=>onResult(Array.from(e.results[0]).map(x=>x.transcript));r.onerror=e=>{if(e.error==='aborted')return;let msg=e.error==='not-allowed'?t('micDenied'):e.error==='language-not-supported'?t('langUnsupported'):e.error==='service-not-allowed'?t('micDenied'):t('notHeard');toast(msg);if(active==='talk')$('talkfeedback').textContent=msg;else if(active==='sentenceBuilder')$('sentenceFeedback').textContent=msg;else if(active==='missing')$('missingFeedback').textContent=msg;else $('heard').textContent='🔁 '+msg;$('micSay').classList.remove('listening');$('micTalk').classList.remove('listening');$('sentenceMic').classList.remove('listening')};r.onend=()=>{$('micSay').classList.remove('listening');$('micTalk').classList.remove('listening');$('sentenceMic').classList.remove('listening');recognition=null};r.start();return r}catch(e){toast(t('micError'));if(active==='talk')$('talkfeedback').textContent=t('micError');else if(active==='sentenceBuilder')$('sentenceFeedback').textContent=t('micError');else $('heard').textContent=t('micError');return null}}
+function beginRecognition(onResult){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast(t('noSpeech'));return null}try{let r=new SR();r.lang='bg-BG';r.continuous=false;r.interimResults=false;r.maxAlternatives=8;r.onresult=e=>onResult(Array.from(e.results[0]).map(x=>x.transcript));r.onerror=e=>{if(e.error==='aborted')return;let msg=e.error==='not-allowed'?t('micDenied'):e.error==='language-not-supported'?t('langUnsupported'):e.error==='service-not-allowed'?t('micDenied'):t('notHeard');toast(msg);if(active==='talk')$('talkfeedback').textContent=msg;else if(active==='sentenceBuilder')$('sentenceFeedback').textContent=msg;else if(active==='missing')$('missingFeedback').textContent=msg;else $('heard').textContent='🔁 '+msg;$('micSay').classList.remove('listening');$('micTalk').classList.remove('listening');$('sentenceMic').classList.remove('listening')};r.onend=()=>{if(recognition&&recognition!==r)return;$('micSay').classList.remove('listening');$('micTalk').classList.remove('listening');$('sentenceMic').classList.remove('listening');recognition=null};r.start();return r}catch(e){toast(t('micError'));if(active==='talk')$('talkfeedback').textContent=t('micError');else if(active==='sentenceBuilder')$('sentenceFeedback').textContent=t('micError');else $('heard').textContent=t('micError');return null}}
 function matches(transcripts,accepted){return transcripts.some(value=>{let heard=norm(value);return heard.length>0&&accepted.some(answer=>heard===norm(answer))})}function matchesDialogue(transcripts,d){let accepted=(d.alts||[d.learn]).map(norm);return transcripts.some(value=>{let heard=norm(value);return heard.length>0&&accepted.some(answer=>heard===answer||heard.startsWith(answer))})}
 function sayResult(transcripts){let heard=transcripts[0]||'';if(matches(transcripts,currentSay.alts)){learnWord(currentSay.word);$('heard').innerHTML=`<span class="good">„${heard}” ✓ ${t('right')}</span>`;award(1);round++;later(()=>{if(round>=sayDeck.length){markDayComplete();markActivityComplete('say');toast(t('done'));later(back,1100)}else nextSay()},1300)}else{$('heard').innerHTML=`<span class="try">${t('heard')} „${heard}” – ${t('tryAgain')}</span>`;speak(currentSay.say)}}
 $('micSay').onclick=()=>{if(recognition){try{recognition.stop()}catch{}return}recognition=beginRecognition(sayResult);if(recognition){$('micSay').classList.add('listening');$('heard').textContent=t('listening')}};
@@ -932,22 +935,36 @@ beginRecognition=function(onResult){if(!deviceSpeech.ready||!feedbackIds[active]
 
 // Ist ein Tag ganz geschafft, geht es am nächsten Kalendertag von selbst weiter
 function dayFinished(n){const done=(state.completedActivities||{})[n]||[];return (n>1?[['review'],...daySteps]:daySteps).every(s=>s.some(m=>done.includes(m)))}
-function dayAfter(n){let i=dayPath.indexOf(n)+1;while(i<dayPath.length-1&&dayFinished(dayPath[i]))i++;return dayPath[Math.min(i,dayPath.length-1)]}
-// Wo das Kind steht: der weiteste Tag, an dem wirklich gearbeitet wurde (mindestens drei Schritte). Nur kurz reinschauen zählt nicht
+// Wo das Kind steht: state.place. Rückt nur weiter, wenn der Tag dort geschafft ist; ein weiter hinten ausprobierter Tag ändert nichts
 const finishedList=()=>Array.isArray(state.finishedDays)?state.finishedDays:[];
 const isDone=n=>dayFinished(n)||finishedList().includes(n);
+const pathAt=n=>dayPath.indexOf(n);
+const played=n=>((state.completedActivities||{})[n]||[]).length>0||(state.completedDays||[]).includes(n)||finishedList().includes(n);
 function stepsDone(n){const done=(state.completedActivities||{})[n]||[];return (n>1?[['review'],...daySteps]:daySteps).filter(s=>s.some(m=>done.includes(m))).length}
-function updateFront(extra){const days=[state.front,extra,...finishedList(),...Object.keys(state.completedActivities||{}).map(Number).filter(n=>stepsDone(n)>=3)].filter(n=>dayPath.includes(n));
-return state.front=days.reduce((a,b)=>dayPath.indexOf(b)>dayPath.indexOf(a)?b:a,1)}
-// Ziel für „Weiter“: nach vorn vom aktuellen Tag, aber nie hinter die Stelle, an der das Kind steht
-function nextTarget(){const front=updateFront();return dayPath.indexOf(front)>dayPath.indexOf(lessonDay)?(isDone(front)?dayAfter(front):front):dayAfter(lessonDay)}
-function rememberFinishedDay(){updateFront();const seen=finishedList();if(!dayFinished(lessonDay)||seen.includes(lessonDay))return;state.finishedDays=[...seen,lessonDay];updateFront();state.next={date:dayKey()};save()}
-function openNewDay(){if(active||!state.next||state.next.date===dayKey())return;delete state.next;const front=updateFront(),target=isDone(front)?dayAfter(front):front;save();
+// Nächster offener Tag; am Ende des Weges der erste, der noch fehlt; ist alles geschafft, bleibt es bei n
+function nextOpen(n){const i=pathAt(n);return[...dayPath.slice(i+1),...dayPath.slice(0,i)].find(d=>!isDone(d))||n}
+// Beim ersten Start mit dieser Version: der weiteste gespielte Tag, vor dem auch gespielt wurde. Ein einzelner ausprobierter Tag zählt nicht
+function guessPlace(){const here=pathAt(lessonDay),before=i=>dayPath.slice(Math.max(0,i-5),i).filter(played).length;
+let i=dayPath.length-1;while(i>=0&&!(played(dayPath[i])&&before(i)>=Math.min(2,i)))i--;
+if(i<0)return[0,1,2].some(k=>played(dayPath[here-k]))?lessonDay:dayPath.find(played);return here>i&&here<=i+2?lessonDay:dayPath[i]}
+function placeDay(){let p=state.place;if(!dayPath.includes(p)){if(!dayPath.some(played))return lessonDay;p=guessPlace()}return state.place=isDone(p)?nextOpen(p):p}
+// Ziel für „Weiter“; der aktuelle Tag selbst heißt: es gibt keins
+function nextTarget(){const p=placeDay();return isDone(p)?lessonDay:p}
+function rememberFinishedDay(){const seen=finishedList();if(!dayFinished(lessonDay)||seen.includes(lessonDay)){placeDay();return}
+// Ein späterer Tag zählt nur, wenn auf dem Weg dorthin überall gearbeitet wurde
+const from=pathAt(placeDay()),to=pathAt(lessonDay);if(to>from&&dayPath.slice(from,to).every(n=>isDone(n)||stepsDone(n)>=3))state.place=lessonDay;
+state.finishedDays=[...seen,lessonDay];state.next={date:dayKey()};placeDay();save()}
+function openNewDay(){if(active||!state.next||state.next.date===dayKey())return;delete state.next;const target=nextTarget();save();
 if(target===lessonDay)return;selectDay(target);toast((language==='bg'?'🎉 Ново: ':'🎉 Neu: ')+dayName(target))}
+// Für Erwachsene: sehen und ändern, wo das Kind steht
+const dayLabelLong=n=>isReview(n)?dayName(n)+' '+t('dayLabel')+' '+(coveredDay(n)-4)+'–'+coveredDay(n):dayName(n);
+function renderPlace(){const bg=language==='bg',place=placeDay(),here=lessonDay!==place&&!isDone(lessonDay);
+$('placeTool').innerHTML='<p>'+(bg?'📍 Детето е на: ':'📍 Dein Kind ist bei: ')+dayLabelLong(place)+'</p>'+(here?'<button type="button" id="setPlace">'+(bg?'Продължете оттук: ':'Ab hier weitermachen: ')+dayLabelLong(lessonDay)+'</button>':'');
+if(here)$('setPlace').onclick=()=>{state.place=lessonDay;save();renderStart()}}
 const completeBeforeNext=markActivityComplete;
-markActivityComplete=function(mode){completeBeforeNext(mode);rememberFinishedDay();renderDayNav()};
+markActivityComplete=function(mode){completeBeforeNext(mode);rememberFinishedDay();renderDayNav();renderStart()};
 const startBeforeNext=renderStart;
-renderStart=function(){startBeforeNext();const button=$('nextDay'),target=nextStep().mode?lessonDay:nextTarget(),show=target!==lessonDay;button.hidden=!show;
+renderStart=function(){startBeforeNext();renderPlace();const button=$('nextDay'),target=nextStep().mode?lessonDay:nextTarget(),show=target!==lessonDay;button.hidden=!show;
 if(!show)return;const next=target,bg=language==='bg';button.textContent=isReview(next)?(bg?'➡️ Напред към преговора':'➡️ Weiter zur Wiederholung'):(bg?'➡️ Напред към ден ':'➡️ Weiter zu Tag ')+next};
 const selectBeforeReview=selectDay;
 selectDay=function(n){if(isReview(n))lessons[n-1].words=reviewSet(n-REGULAR_DAYS-1);selectBeforeReview(n)};
@@ -983,8 +1000,11 @@ let talkTries=0,talkLine=0;
 const showDialogBeforeSkip=showDialog;
 showDialog=function(){talkTries=0;talkLine=dialogIndex;$('talkSkip').hidden=true;showDialogBeforeSkip()};
 function offerTalkSkip(line){if(active!=='talk'||dialogIndex!==line||dialogIndex>=dialogue.length)return;$('talkSkip').textContent=language==='bg'?'Напред →':'Weiter →';$('talkSkip').hidden=false}
-const micTalkBeforeSkip=$('micTalk').onclick;
-$('micTalk').onclick=()=>{const stopping=!!recognition,line=talkLine;micTalkBeforeSkip();if(stopping)return;if(++talkTries>=3||!recognition)offerTalkSkip(line);later(()=>offerTalkSkip(line),6000)};
+const micTalkBeforeSkip=$('micTalk').onclick;let talkMicAt=0;
+$('micTalk').onclick=()=>{
+// ein versehentliches Doppeltippen in der ersten Sekunde beendet das Zuhören nicht
+if(recognition){if(performance.now()-talkMicAt>1000)try{recognition.stop()}catch{}return}
+const line=talkLine;talkMicAt=performance.now();micTalkBeforeSkip();if(++talkTries>=3||!recognition)offerTalkSkip(line);later(()=>offerTalkSkip(line),6000)};
 $('talkSkip').onclick=()=>{if(active!=='talk'||dialogIndex!==talkLine||dialogIndex>=dialogue.length)return;leaveScreen();if(recognition){try{recognition.abort()}catch{}recognition=null}$('micTalk').classList.remove('listening');$('talkSkip').hidden=true;
 dialogIndex++;if(dialogIndex>=dialogue.length){markDayComplete();markActivityComplete('talk');showDialogueFinish('talk')}else showDialog()};
 const finishBeforeSkip=showDialogueFinish;
@@ -995,8 +1015,7 @@ const backBeforeNew=back;
 back=function(){backBeforeNew();setTimeout(openNewDay,0)};
 document.querySelectorAll('.back').forEach(b=>{if(b.onclick===backBeforeNew)b.onclick=()=>back()});
 
-// Beim ersten Start mit dieser Version: der offene Tag zählt nur, wenn dort oder kurz davor wirklich gespielt wurde (nicht bloß angeklickt)
-if(!dayPath.includes(state.front)){const at=dayPath.indexOf(lessonDay);updateFront([0,1,2].some(i=>stepsDone(dayPath[at-i])>0)?lessonDay:undefined);save()}
+delete state.front;placeDay();save();
 openNewDay();rememberFinishedDay();if(isReview(lessonDay))selectDay(lessonDay);renderDayNav();renderStart();
 </script><script>
 // Alles aufs Gerät laden, damit die App ohne Internet läuft
