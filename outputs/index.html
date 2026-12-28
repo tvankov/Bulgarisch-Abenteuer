@@ -874,12 +874,19 @@ timer=setInterval(()=>{analyser.getByteTimeDomainData(data);let sum=0;for(const 
 if(onLevel)onLevel(level,s);if(detect(level,performance.now()))onEnd()},60)}).catch(close)}catch{close()}
 return close}
 
+function isAppleMobile(){return /iP(hone|ad|od)/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1}
+// „Nicht erlaubt“ hat auf dem iPhone zwei Ursachen, die an verschiedenen Stellen behoben werden
+function explainApple(code){const bg=language==='bg';const text=code==='not-allowed'?(bg?'Разреши микрофона: Настройки → Приложения → Safari → Микрофон → Разреши. После презареди страницата.':'Mikrofon erlauben: Einstellungen → Apps → Safari → Mikrofon → Erlauben. Danach die Seite neu laden.'):code==='service-not-allowed'?(bg?'Включи диктовката: Настройки → Основни → Клавиатура. Отвори страницата в Safari.':'Diktierfunktion einschalten: Einstellungen → Allgemein → Tastatur. Die Seite in Safari öffnen.'):'';
+if(!text)return;const box=$(feedbackIds[active]);if(box)box.textContent=text+' ('+code+')';toast(text)}
 const feedbackIds={say:'heard',talk:'talkfeedback',sentenceBuilder:'sentenceFeedback',missing:'missingFeedback'};
 const recognitionBeforeSilence=beginRecognition;
 beginRecognition=function(onResult){let close=()=>{},answered=false;
 const r=recognitionBeforeSilence(results=>{answered=true;onResult(results)});if(!r)return r;
-close=watchForSilence(()=>{if(answered||recognition!==r)return;const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'⏳ Проверявам …':'⏳ Ich prüfe …';});
-const ended=r.onend,failed=r.onerror;r.onend=e=>{close();if(ended)ended(e)};r.onerror=e=>{close();if(failed)failed(e)};return r};
+const checking=()=>{if(answered||recognition!==r)return;const box=$(feedbackIds[active]);if(box)box.textContent=language==='bg'?'⏳ Проверявам …':'⏳ Ich prüfe …'};
+// iPhone und iPad vertragen keinen zweiten Mikrofon-Zugriff neben der Erkennung: dort nur nach 6 Sekunden selbst beenden
+if(isAppleMobile()){const stopper=setTimeout(()=>{if(answered||recognition!==r)return;checking();try{r.stop()}catch{}},6000);close=()=>clearTimeout(stopper)}
+else close=watchForSilence(checking);
+const ended=r.onend,failed=r.onerror;r.onend=e=>{close();if(ended)ended(e)};r.onerror=e=>{close();if(failed)failed(e);if(isAppleMobile())explainApple(e.error)};return r};
 
 // Antwortet der Browser nicht, kann man nach 6 Sekunden trotzdem weiter
 const micSayBeforeRescue=$('micSay').onclick;
